@@ -80,6 +80,18 @@ if (!all(file.exists(fn_decipiens_like, fn_virginea_like)) || params$redo) {
 }
 ```
 
+```{r yak, include=FALSE}
+# generate yak reference table
+fn_yak_ref <- file.path(outdir_scaffolding, "longreads.yak")
+if (!file.exists(fn_yak_ref) || params$redo) {
+    f_yak_count(fn_fastq   = fn_filtered_fastqgz,
+                fn_out     = fn_yak_ref,
+                yak_params = "-b37",
+                thread     = params$thread,
+                exe_yak    = params$exe_yak)
+}
+```
+
 ```{r hap-to-union}
 # open input files
 df_assign  <- data.table::fread(file.path(outdir_assignment_final, "parent_of_contig.tsv"), sep="\t",
@@ -185,6 +197,21 @@ for (parent in c("decipiens", "virginea")) {
     file.copy(file.path(dir_iter, "combined.agp"), file.path(dir_parent, paste0("E_phylacis_", parent, "_like.scaffolds.agp")), overwrite=T)
 
     # store the sequence statistics
-    system(paste(params$exe_seqkit, "stats", file.path(dir_iter, "chromosomes.fa"), file.path(dir_iter, "unplaced.fa"), fn_final, ">", file.path(dir_parent, "seqkit_stats.tsv")))
+    system(paste(params$exe_seqkit, "stats -a", file.path(dir_iter, "chromosomes.fa"), file.path(dir_iter, "unplaced.fa"), fn_final, ">", file.path(dir_parent, "seqkit_stats.tsv")))
+
+    # run yak
+    f_yak_qv(fn_yak     = fn_yak_ref,
+             fn_fasta   = fn_final,
+             fn_out     = file.path(dir_iter, "all.yak.txt"),
+             yak_params = "-p -K 3.2g -l 100k",
+             thread     = params$thread,
+             exe_yak    = params$exe_yak)
+
+    f_yak_qv(fn_yak     = fn_yak_ref,
+             fn_fasta   = file.path(dir_iter, "chromosomes.fa"),
+             fn_out     = file.path(dir_iter, "chromosomes.yak.txt"),
+             yak_params = "-p -K 3.2g -l 100k",
+             thread     = params$thread,
+             exe_yak    = params$exe_yak)
 }
 ```

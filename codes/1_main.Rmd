@@ -37,6 +37,7 @@ params:
   exe_samtools    : "samtools"
   exe_seqkit      : "seqkit"
   exe_tidk        : "tidk"
+  exe_yak         : "yak"
 
   # --- Input Files ---------------------------------------------
   dir_raw_fastqgz  : ""

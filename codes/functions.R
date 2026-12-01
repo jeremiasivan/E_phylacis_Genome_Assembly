@@ -103,6 +103,27 @@ f_kraken2 <- function(fn_fastq, dir_db, confidence, dir_out, thread, exe_kraken2
     system(cmd_kraken2)
 }
 
+# function: run yak count
+f_yak_count <- function(fn_fastq, fn_out, yak_params, thread, exe_yak) {
+    cmd_yak <- paste(exe_yak, "count",
+                     yak_params,
+                     "-t", thread,
+                     "-o", fn_out,
+                     fn_fastq)
+    system(cmd_yak)
+}
+
+# function: run yak qv
+f_yak_qv <- function(fn_yak, fn_fasta, fn_out, yak_params, thread, exe_yak) {
+    cmd_yak <- paste(exe_yak, "qv",
+                     yak_params,
+                     "-t", thread,
+                     fn_yak,
+                     fn_fasta,
+                     ">", fn_out)
+    system(cmd_yak)
+}
+
 # function: run Hifiasm
 f_hifiasm <- function(fn_fastq, dir_out, hifiasm_params, thread, exe_hifiasm) {
     cmd_hifiasm <- paste(exe_hifiasm,

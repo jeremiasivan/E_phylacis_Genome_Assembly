@@ -1,0 +1,15 @@
+---
+title: "Tree Inference"
+---
+
+```{r, include=FALSE}
+# create output directories
+outdir_tree_inference       <- file.path(currentdir, "06_tree_inference")
+outdir_tree_query           <- file.path(outdir_tree_inference, "00_query")
+outdir_tree_alignment       <- file.path(outdir_tree_inference, "01_alignment")
+outdir_tree_genetrees       <- file.path(outdir_tree_inference, "02_genetrees")
+outdir_tree_sptree          <- file.path(outdir_tree_inference, "03_sptree")
+
+sapply(c(outdir_tree_query, outdir_tree_alignment, outdir_tree_genetrees, outdir_tree_sptree), function(x) {
+  if (!dir.exists(x)) { dir.create(x, recursive=T) }})
+```
