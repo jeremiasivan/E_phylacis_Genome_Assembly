@@ -131,3 +131,92 @@ foreach (busco = ls_ref_busco) %dopar% {
 
 stopCluster(nwcl)
 ```
+
+```{r sptree}
+# input and output files
+fn_concat_out      <- file.path(outdir_tree_sptree, "concatenated.out")
+fn_concat_fna      <- file.path(outdir_tree_sptree, "concatenated.fna")
+fn_partition       <- file.path(outdir_tree_sptree, "partitions.nex")
+fn_partition_model <- file.path(outdir_tree_sptree, "partitions_with_model.nex")
+
+fn_alltrees_tre    <- file.path(outdir_tree_sptree, "altrees.treefile")
+fn_concat_tre      <- file.path(outdir_tree_sptree, "iqtree.treefile")
+fn_astral_tre      <- file.path(outdir_tree_sptree, "astral.tre")
+fn_astral_log      <- file.path(outdir_tree_sptree, "astral.log")
+
+# concatenate locus alignments
+f_amas_dna(input_regex    = file.path(outdir_tree_alignment, "*.fna"),
+           fn_output_aln  = fn_concat_out,
+           fn_output_part = fn_partition,
+           exe_amas       = params$exe_amas)
+           
+f_unknown2gap(fn_fasta  = fn_concat_out,
+              fn_output = fn_concat_fna)
+
+# extract best models
+df_partition <- f_extract_best_models(outdir_tree_genetrees, fn_partition)
+if (any(is.na(df_partition$model))) {
+    log4r::error(fn_logger, "One or more loci have no matched model. Exited.")
+    knitr::knit_exit()
+}
+
+# write the partitions and models
+con <- file(fn_partition_model, "w")
+writeLines("#nexus", con)
+writeLines("begin sets;", con)
+
+# add charset lines
+for (i in seq_len(nrow(df_partition))) {
+  writeLines(sprintf("    charset %s = %s;", df_partition$locus[i], df_partition$coords[i]),
+             con=con)
+}
+
+# add models
+ls_partition <- sprintf("%s:%s", df_partition$model, df_partition$locus)
+ls_partition <- paste(ls_partition, collapse=", ")
+writeLines(sprintf("    charpartition mine = %s;", ls_partition),
+           con=con)
+
+writeLines("end;", con)
+close(con)
+
+# check if reference tree exists
+fn_ref_tree <- params$fn_species_tree
+if (is.null(fn_ref_tree) || !file.exists(fn_ref_tree)) {
+    fn_ref_tree <- NULL
+}
+
+# run IQ-TREE2
+f_iqtree_fixtop(fn_input     = fn_concat_fna,
+                fn_tree      = fn_ref_tree,
+                fn_partition = fn_partition_model,
+                prefix       = paste0(outdir_tree_sptree, "/iqtree"),
+                thread       = params$thread,
+                is_redo      = params$redo,
+                exe_iqtree   = params$exe_iqtree)
+
+
+# move all locus trees onto one file
+system(paste("cat",
+             paste0(outdir_tree_genetrees, "/*.treefile"),
+             ">", fn_alltrees_tre))
+
+# calculate qCF using Astral-IV
+if (!file.exists(fn_astral_tre) || params$redo) {
+    f_astral4(fn_input   = fn_alltrees_tre,
+              fn_tree    = fn_concat_tre,
+              fn_output  = fn_astral_tre,
+              fn_log     = fn_astral_log,
+              thread     = params$thread,
+              exe_astral = params$exe_astral4)
+} 
+
+# calculate sCF and gCF
+f_calculate_cf(fn_all_trees = fn_alltrees_tre,
+               fn_sp_tree   = fn_astral_tre,
+               dir_fasta    = outdir_tree_alignment,
+               prefix       = paste0(outdir_tree_sptree, "/iqtree_concord"),
+               thread       = params$thread,
+               is_redo      = params$redo,
+               exe_iqtree   = params$exe_iqtree)
+```

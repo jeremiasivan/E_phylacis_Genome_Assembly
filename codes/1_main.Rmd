@@ -18,6 +18,7 @@ params:
   redo    : FALSE
   
   # --- Executables ---------------------------------------------
+  exe_astral4     : "astral4"
   exe_amas        : "AMAS.py"
   exe_bgzip       : "bgzip"
   exe_busco       : "busco"
@@ -135,6 +136,9 @@ knitr::opts_knit$set(root.dir=currentdir)
 ```
 
 ```{r child = file.path(path.expand(params$codedir), "codes", "6_scaffolding.Rmd"), eval=params$run_scaffolding, include=params$run_scaffolding}
+```
+
+```{r child = file.path(path.expand(params$codedir), "codes", "7_tree_inference.Rmd"), eval=params$run_scaffolding, include=params$run_scaffolding}
 ```
 
 ```{r, include=FALSE}
