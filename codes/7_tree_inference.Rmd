@@ -16,6 +16,19 @@ outdir_tree_sptree          <- file.path(outdir_tree_inference, "03_sptree")
 
 sapply(c(outdir_query_busco_lineage, outdir_query_busco_run, outdir_query_sequence, outdir_tree_alignment, outdir_tree_genetrees, outdir_tree_sptree), function(x) {
   if (!dir.exists(x)) { dir.create(x, recursive=T) }})
+
+# check if input directories are valid
+if (is.null(params$dir_locus_aln) || !dir.exists(params$dir_locus_aln)) {
+    log4r::error(fn_logger, "Input dir_locus_aln is invalid. Exited.")
+    knitr::knit_exit()
+}
+
+# extract the list of reference BUSCO
+ls_ref_busco <- gsub("\\.fna", "", list.files(params$dir_locus_aln, pattern="*.fna$", recursive=F, full.names=F))
+if (length(ls_ref_busco) == 0) {
+    log4r::error(fn_logger, "Reference BUSCO is of length zero. Exited.")
+    knitr::knit_exit()
+}
 ```
 
 ```{r run-busco}
@@ -49,4 +62,72 @@ for (hap in c("declike", "virlike")) {
             thread     = params$thread,
             exe_busco  = params$exe_busco)
 }
+```
+
+```{r extract-busco}
+# iterate over haplotypes
+for (hap in c("declike", "virlike")) {
+    # output directory
+    dir_output <- file.path(outdir_query_busco_run, hap, "run_eudicots_odb10", "busco_sequences", "single_copy_busco_sequences")
+
+    # iterate over BUSCO
+    for (busco in ls_ref_busco) {
+        # input file
+        fn_seq <- file.path(dir_output, paste0(busco, ".fna"))
+        if (!file.exists(fn_seq)) {
+            next
+        }
+
+        # rename file
+        seq <- Biostrings::readBStringSet(fn_seq)
+        names(seq) <- paste0("phylacis_", hap)
+
+        # output file
+        fn_out <- file.path(outdir_query_sequence, paste0(busco, ".fna"))
+        Biostrings::writeXStringSet(seq, filepath=fn_out, append=T)
+    }
+}
+```
+
+```{r gene-trees}
+# create a doSNOW cluster
+nwcl <- makeCluster(params$thread)
+registerDoSNOW(nwcl)
+
+# iterate over BUSCO
+foreach (busco = ls_ref_busco) %dopar% {
+    # input and output files
+    fn_ref    <- file.path(params$dir_locus_aln, paste0(busco, ".fna"))
+    fn_sample <- file.path(outdir_query_sequence, paste0(busco, ".fna"))
+    fn_out    <- file.path(outdir_tree_alignment, paste0(busco, ".fna"))
+
+    if (!all(file.exists(fn_ref, fn_sample))) {
+        return (NULL)
+    }
+
+    # run MAFFT
+    if (!file.exists(fn_out) || params$redo) {
+        f_mafft_add(fn_ref    = fn_ref,
+                    fn_sample = fn_sample,
+                    fn_out    = fn_out,
+                    exe_mafft = params$exe_mafft)
+    }
+
+    # check if reference tree exists
+    fn_ref_tree <- file.path(params$dir_gene_tree, paste0(busco, ".treefile"))
+    if (!file.exists(fn_ref_tree)) {
+        fn_ref_tree <- NULL
+    }
+
+    # run IQ-TREE2
+    f_iqtree_fixtop(fn_input     = fn_out,
+                    fn_tree      = fn_ref_tree,
+                    fn_partition = NULL,
+                    prefix       = paste0(outdir_tree_genetrees, "/", busco),
+                    thread       = 1,
+                    is_redo      = params$redo,
+                    exe_iqtree   = params$exe_iqtree)
+}
+
+stopCluster(nwcl)
 ```

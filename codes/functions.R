@@ -1015,3 +1015,31 @@ f_busco <- function(fn_fasta, lineage, prefix, dir_output, mode, thread, exe_bus
                        "--quiet --force --offline")
     system(cmd_busco)
 }
+
+# run MAFFT --add
+f_mafft_add <- function(fn_ref, fn_sample, fn_out, exe_mafft) {
+  cmd_mafft <- paste(exe_mafft, "--auto --add", fn_sample, "--keeplength", fn_ref, ">", fn_out)
+  system(cmd_mafft)
+}
+
+# function: run IQ-TREE (fix topology)
+f_iqtree_fixtop <- function(fn_input, fn_tree, fn_partition, prefix, thread, is_redo, exe_iqtree) {
+    cmd_iqtree <- paste(exe_iqtree,
+                        "-s", fn_input,
+                        "--prefix", prefix,
+                        "-T", thread, "--quiet")
+
+    if (!is.null(fn_tree) && fn_tree != "") {
+        cmd_iqtree <- paste(cmd_iqtree, "-g", fn_tree)
+    }
+
+    if (!is.null(fn_partition) && fn_partition != "") {
+        cmd_iqtree <- paste(cmd_iqtree, "-p", fn_partition)
+    }        
+
+    if (is_redo) {
+        cmd_iqtree <- paste(cmd_iqtree, "-redo")
+    }
+
+    system(cmd_iqtree)
+}
