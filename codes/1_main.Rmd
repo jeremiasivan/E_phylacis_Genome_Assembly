@@ -17,8 +17,10 @@ params:
   thread  : 1
   redo    : FALSE
   
-  # --- Executables ---------------------------------------------\
+  # --- Executables ---------------------------------------------
+  exe_amas        : "AMAS.py"
   exe_bgzip       : "bgzip"
+  exe_busco       : "busco"
   exe_chopper     : "chopper"
   exe_compleasm   : "compleasm"
   exe_merqury     : "merqury.sh"
@@ -40,7 +42,7 @@ params:
   exe_yak         : "yak"
 
   # --- Input Files ---------------------------------------------
-  dir_raw_fastqgz  : ""
+  dir_raw_fastqgz     : ""
 
   fn_ref_decipiens    : "GCA_014182575.1.fna"
   fn_ref_virginea     : "GCA_014182375.1.fna"
@@ -49,7 +51,11 @@ params:
   fn_ref_virginea_r1  : "SRR25119786_R1.fastq.gz"
   fn_ref_virginea_r2  : "SRR25119786_R2.fastq.gz"
   
-  fn_rrna_db       : "/home/user/anaconda3/envs/ephylacis/lib/barrnap/db/euk.hmm"
+  fn_rrna_db          : "/home/user/anaconda3/envs/ephylacis/lib/barrnap/db/euk.hmm"
+
+  dir_locus_aln       : ""
+  dir_gene_tree       : ""
+  fn_species_tree     : ""
 
   # --- Optional Steps ------------------------------------------
   # run Kraken2

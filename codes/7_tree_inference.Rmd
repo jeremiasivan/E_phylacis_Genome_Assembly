@@ -6,10 +6,47 @@ title: "Tree Inference"
 # create output directories
 outdir_tree_inference       <- file.path(currentdir, "06_tree_inference")
 outdir_tree_query           <- file.path(outdir_tree_inference, "00_query")
+outdir_query_busco_lineage  <- file.path(outdir_tree_query, "busco_lineage")
+outdir_query_busco_run      <- file.path(outdir_tree_query, "01_busco_run")
+outdir_query_sequence       <- file.path(outdir_tree_query, "02_sequence")
+
 outdir_tree_alignment       <- file.path(outdir_tree_inference, "01_alignment")
 outdir_tree_genetrees       <- file.path(outdir_tree_inference, "02_genetrees")
 outdir_tree_sptree          <- file.path(outdir_tree_inference, "03_sptree")
 
-sapply(c(outdir_tree_query, outdir_tree_alignment, outdir_tree_genetrees, outdir_tree_sptree), function(x) {
+sapply(c(outdir_query_busco_lineage, outdir_query_busco_run, outdir_query_sequence, outdir_tree_alignment, outdir_tree_genetrees, outdir_tree_sptree), function(x) {
   if (!dir.exists(x)) { dir.create(x, recursive=T) }})
+```
+
+```{r run-busco}
+# download specific BUSCO lineage
+dir_lineage <- file.path(outdir_query_busco_lineage, "lineages", "eudicots_odb10")
+if (!dir.exists(dir_lineage)) {
+    busco_cmd <- paste(params$exe_busco, "--download_path", outdir_query_busco_lineage, "--download eudicots_odb10")
+    system(busco_cmd)
+}
+
+# run BUSCO on each haplotype
+for (hap in c("declike", "virlike")) {
+    # check if BUSCO run exists
+    fn_log <- file.path(outdir_query_busco_run, hap, "logs", "busco.log")
+    if (file.exists(fn_log)) {
+        finish_msg <- system(paste("grep 'BUSCO analysis done'", fn_log), intern=T)
+        if (length(finish_msg) != 0) {
+            next
+        }
+    }
+
+    # run BUSCO pipeline
+    parent     <- ifelse(hap=="declike", "decipiens", "virginea")
+    dir_parent <- ifelse(parent=="decipiens", outdir_haptounion_declike, outdir_haptounion_virlike)
+
+    f_busco(fn_fasta   = file.path(dir_parent, paste0("E_phylacis_", parent, "_like.scaffolds.fa")),
+            lineage    = "eudicots_odb10",
+            prefix     = hap,
+            dir_output = outdir_query_busco_run,
+            mode       = "genome",
+            thread     = params$thread,
+            exe_busco  = params$exe_busco)
+}
 ```

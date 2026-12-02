@@ -1000,3 +1000,18 @@ f_find_anchors <- function(df_fai, ls_df_paf_ref, min_ref_cov = 0.2) {
     
     return(df_anchors)
 }
+
+# function: run BUSCO pipeline
+f_busco <- function(fn_fasta, lineage, prefix, dir_output, mode, thread, exe_busco) {
+    cmd_busco <- paste(exe_busco,
+                       "-i", fn_fasta,
+                       "-l", lineage,
+                       "-m", mode,
+                       "--metaeuk",
+                       "-o", prefix,
+                       "--download_path", dir_output,
+                       "--out_path", dir_output,
+                       "-c", thread,
+                       "--quiet --force --offline")
+    system(cmd_busco)
+}

@@ -147,6 +147,12 @@ if (!file.exists(params$fn_ptDNA_validation)) {
         if (!file.exists(fn_ptDNA_noIRa) || params$redo) {
             system(paste(params$exe_samtools, "faidx", fn_ptDNA))
             system(paste(params$exe_samtools, "faidx", fn_ptDNA, "ctg000001c:1-134146 >", fn_ptDNA_noIRa))
+
+            # update the header
+            seq        <- Biostrings::readBStringSet(fn_ptDNA_noIRa)
+            names(seq) <- "phylacis_pltd_noIRa"
+            Biostrings::writeXStringSet(seq, filepath=fn_ptDNA_noIRa)
+
             system(paste(params$exe_samtools, "faidx", fn_ptDNA_noIRa))
         }
         
@@ -219,7 +225,7 @@ if (!file.exists(params$fn_ptDNA_validation)) {
         unlink(fn_all_ptDNA)
 
         # iterate over samples
-        for (sample in c("E_x_phylacis_ref", unique(df_metadata$sample))) {
+        for (sample in c("E_x_phylacis_ref", unique(df_metadata$samples))) {
             fn_seq <- ifelse(sample=="E_x_phylacis_ref",
                              fn_ptDNA_noIRa,
                              file.path(outdir_validation_consensus, paste0(sample, ".fasta")))
