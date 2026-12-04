@@ -99,7 +99,8 @@ for (hap in c("hap1", "hap2")) {
 
     # filter alignments
     df_paf <- df_paf %>%
-                filter(alen >= 5000 & (nmatch / alen) >= 0.98) %>%
+                mutate(identity = ifelse(is.na(de), nmatch/alen, 1-de)) %>%
+                filter(alen >= 5000 & identity >= 0.98) %>%
                 mutate(organelle = substr(tname, 1, 4)) %>%
                 group_by(contig = qname) %>%
                 summarise(length       = first(qlen),
