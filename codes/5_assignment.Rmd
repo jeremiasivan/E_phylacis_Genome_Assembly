@@ -779,8 +779,9 @@ df_best  <- bind_rows(df_pairs %>% transmute(contig = h1, partner = h2, cov = h1
 # intrinsic evidence: delta ID call
 df_dvscore <- data.table::fread(file.path(outdir_assignment_dvscoring, "dv_scoring.tsv"), sep = "\t", colClasses = list(character = c("contig", "partner")))
 ls_dv_call <- df_dvscore %>%
-                mutate(call = case_when(dec_aligned - vir_aligned >= 10 ~ "decipiens",
-                                        vir_aligned - dec_aligned >= 10 ~ "virginea")) %>%
+                mutate(aligned_bp = pmax(dec_aligned, vir_aligned) / 100 * length,
+                       call       = case_when(aligned_bp >= 10000 & delta >=  0.5 ~ "decipiens",
+                                              aligned_bp >= 10000 & delta <= -0.5 ~ "virginea")) %>%
                 filter(!is.na(call)) %>%
                 select(contig, call) %>%
                 deframe()
