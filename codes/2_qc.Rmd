@@ -13,8 +13,9 @@ outdir_qc_nanoplot_raw      <- file.path(outdir_qc_nanoplot,  "01_raw")
 outdir_qc_nanoplot_filtered <- file.path(outdir_qc_nanoplot,  "02_filtered")
 outdir_qc_chopper           <- file.path(outdir_qc,  "01_chopper")
 outdir_qc_genomescope       <- file.path(outdir_qc,  "02_genomescope")
+outdir_qc_merqury           <- file.path(outdir_qc,  "03_merqury")
 
-sapply(c(outdir_qc_nanoplot_raw, outdir_qc_nanoplot_filtered, outdir_qc_chopper, outdir_qc_genomescope), function(x) {
+sapply(c(outdir_qc_nanoplot_raw, outdir_qc_nanoplot_filtered, outdir_qc_chopper, outdir_qc_genomescope, outdir_qc_merqury), function(x) {
   if (!dir.exists(x)) { dir.create(x, recursive=T) }})
 
 # output files
@@ -143,4 +144,104 @@ if (!dir.exists(params$dir_kraken2_db)) {
         log4r::info(fn_logger, "Finished!")
     }    
 }
+```
+
+## Meryl + Merqury
+
+```{r qc-meryl}
+# set k-mer size
+k_meryl <- 31
+
+# store the fastq files as list
+ls_parent_reads <- list(decipiens = c(params$fn_ref_decipiens_r1, params$fn_ref_decipiens_r2),
+                        virginea  = c(params$fn_ref_virginea_r1,  params$fn_ref_virginea_r2))
+
+# change working directory
+setwd(outdir_qc_merqury)
+
+# iterate over parental lineages
+for (parent in names(ls_parent_reads)) {
+    # output databases
+    fn_db       <- paste0("E_", parent, ".meryl")
+    fn_filtered <- paste0("E_", parent, ".filtered.meryl")
+
+    # count k-mers
+    if (!dir.exists(fn_db)) {
+        f_meryl_count(ls_fn_reads = ls_parent_reads[[parent]],
+                      fn_db       = fn_db,
+                      k           = k_meryl,
+                      thread      = params$thread,
+                      exe_meryl   = params$exe_meryl)
+    }
+
+    # filter k-mers
+    if (!dir.exists(fn_filtered)) {
+        f_meryl_filter(fn_db         = fn_db,
+                       fn_out        = fn_filtered,
+                       filter_params = "greater-than 5",
+                       thread        = params$thread,
+                       exe_meryl     = params$exe_meryl) 
+    }
+}
+
+# extract unique k-mers
+fn_dec_filtered <- "E_decipiens.filtered.meryl"
+fn_vir_filtered <- "E_virginea.filtered.meryl"
+
+if (!dir.exists("E_decipiens.unique.meryl") || params$redo) {
+    f_meryl_operator(operator  = "difference",
+                     fn_db1    = fn_dec_filtered,
+                     fn_db2    = fn_vir_filtered,
+                     fn_out    = "E_decipiens.unique.meryl",
+                     thread    = params$thread,
+                     exe_meryl = params$exe_meryl)
+}
+
+if (!dir.exists("E_virginea.unique.meryl") || params$redo) {
+    f_meryl_operator(operator  = "difference",
+                     fn_db1    = fn_vir_filtered,
+                     fn_db2    = fn_dec_filtered,
+                     fn_out    = "E_virginea.unique.meryl",
+                     thread    = params$thread,
+                     exe_meryl = params$exe_meryl)
+}
+
+if (!dir.exists("ref_union.unique.meryl") || params$redo) {
+    f_meryl_operator(operator  = "symmetric-difference",
+                     fn_db1    = fn_dec_filtered,
+                     fn_db2    = fn_vir_filtered,
+                     fn_out    = "ref_union.unique.meryl",
+                     thread    = params$thread,
+                     exe_meryl = params$exe_meryl)
+}
+
+# count k-mers for E. x phylacis
+if (!dir.exists("E_phylacis.meryl")) {
+    f_meryl_count(ls_fn_reads = fn_filtered_fastqgz,
+                  fn_db       = "E_phylacis.meryl",
+                  k           = k_meryl,
+                  thread      = params$thread,
+                  exe_meryl   = params$exe_meryl)
+}
+
+# filter k-mers
+if (!dir.exists("E_phylacis.filtered.meryl")) {
+    f_meryl_filter(fn_db         = "E_phylacis.meryl",
+                   fn_out        = "E_phylacis.filtered.meryl",
+                   filter_params = "greater-than 9",
+                   thread        = params$thread,
+                   exe_meryl     = params$exe_meryl) 
+}
+
+# create a new directory
+dir.create(file.path(outdir_qc_merqury, "merqury_out"), recursive=T)
+setwd(file.path(outdir_qc_merqury, "merqury_out"))
+
+system(paste(exe_hapmers,
+             file.path(outdir_qc_merqury, fn_dec_filtered),
+             file.path(outdir_qc_merqury, fn_vir_filtered),
+             file.path(outdir_qc_merqury, "E_phylacis.filtered.meryl")))
+
+# change working directory
+setwd(currentdir)
 ```

@@ -648,90 +648,6 @@ data.table::fwrite(df_out, file = fn_pairs, sep = "\t", quote = FALSE)
 ```
 
 ```{r meryl}
-# set k-mer size
-k_meryl <- 31
-
-# store the fastq files as list
-ls_parent_reads <- list(decipiens = c(params$fn_ref_decipiens_r1, params$fn_ref_decipiens_r2),
-                        virginea  = c(params$fn_ref_virginea_r1,  params$fn_ref_virginea_r2))
-
-# change working directory
-setwd(outdir_assignment_dvkmers)
-
-# iterate over parental lineages
-for (parent in names(ls_parent_reads)) {
-    # output databases
-    fn_db       <- paste0("E_", parent, ".meryl")
-    fn_filtered <- paste0("E_", parent, ".filtered.meryl")
-
-    # count k-mers
-    if (!dir.exists(fn_db)) {
-        f_meryl_count(ls_fn_reads = ls_parent_reads[[parent]],
-                      fn_db       = fn_db,
-                      k           = k_meryl,
-                      thread      = params$thread,
-                      exe_meryl   = params$exe_meryl)
-    }
-
-    # filter k-mers
-    if (!dir.exists(fn_filtered)) {
-        f_meryl_filter(fn_db         = fn_db,
-                       fn_out        = fn_filtered,
-                       filter_params = "greater-than 5",
-                       thread        = params$thread,
-                       exe_meryl     = params$exe_meryl) 
-    }
-}
-
-# extract unique k-mers
-fn_dec_filtered <- "E_decipiens.filtered.meryl"
-fn_vir_filtered <- "E_virginea.filtered.meryl"
-
-if (!dir.exists("E_decipiens.unique.meryl") || params$redo) {
-    f_meryl_operator(operator  = "difference",
-                     fn_db1    = fn_dec_filtered,
-                     fn_db2    = fn_vir_filtered,
-                     fn_out    = "E_decipiens.unique.meryl",
-                     thread    = params$thread,
-                     exe_meryl = params$exe_meryl)
-}
-
-if (!dir.exists("E_virginea.unique.meryl") || params$redo) {
-    f_meryl_operator(operator  = "difference",
-                     fn_db1    = fn_vir_filtered,
-                     fn_db2    = fn_dec_filtered,
-                     fn_out    = "E_virginea.unique.meryl",
-                     thread    = params$thread,
-                     exe_meryl = params$exe_meryl)
-}
-
-if (!dir.exists("ref_union.unique.meryl") || params$redo) {
-    f_meryl_operator(operator  = "symmetric-difference",
-                     fn_db1    = fn_dec_filtered,
-                     fn_db2    = fn_vir_filtered,
-                     fn_out    = "ref_union.unique.meryl",
-                     thread    = params$thread,
-                     exe_meryl = params$exe_meryl)
-}
-
-# count k-mers for E. x phylacis
-if (!dir.exists("E_phylacis.meryl")) {
-    f_meryl_count(ls_fn_reads = fn_filtered_fastqgz,
-                  fn_db       = "E_phylacis.meryl",
-                  k           = k_meryl,
-                  thread      = params$thread,
-                  exe_meryl   = params$exe_meryl)
-}
-
-# filter k-mers
-if (!dir.exists("E_phylacis.filtered.meryl")) {
-    f_meryl_filter(fn_db         = "E_phylacis.meryl",
-                   fn_out        = "E_phylacis.filtered.meryl",
-                   filter_params = "greater-than 9",
-                   thread        = params$thread,
-                   exe_meryl     = params$exe_meryl) 
-}
-
 # create a new directory
 dir.create(file.path(outdir_assignment_dvkmers, "merqury_out"), recursive=T)
 setwd(file.path(outdir_assignment_dvkmers, "merqury_out"))
@@ -740,9 +656,9 @@ setwd(file.path(outdir_assignment_dvkmers, "merqury_out"))
 fn_hapmers_count <- file.path(outdir_assignment_dvkmers, "merqury_out", "E_phylacis_trio.hapmers.count")
 
 if (!file.exists(fn_hapmers_count) || params$redo) {
-    f_merqury_trio(db_reads    = file.path(outdir_assignment_dvkmers, "E_phylacis.filtered.meryl"),
-                   db_ref1     = file.path(outdir_assignment_dvkmers, "E_virginea.unique.meryl"),
-                   db_ref2     = file.path(outdir_assignment_dvkmers, "E_decipiens.unique.meryl"),
+    f_merqury_trio(db_reads    = file.path(outdir_qc_merqury, "E_phylacis.filtered.meryl"),
+                   db_ref1     = file.path(outdir_qc_merqury, "E_virginea.unique.meryl"),
+                   db_ref2     = file.path(outdir_qc_merqury, "E_decipiens.unique.meryl"),
                    hap1        = fn_hap1_dedup,
                    hap2        = fn_hap2_dedup,
                    prefix      = "E_phylacis_trio",

@@ -914,7 +914,12 @@ f_telomere_check <- function(fn_windows, fn_agp, fn_out, fn_ends_out, fn_exclude
         # extract candidate arrays
         cand <- df_a %>% filter(start < anc_lo + edge)
         if (nrow(cand) == 0) {
-            return(tibble(telomere = FALSE, copies = NA_real_, at_scaffold_end = NA, n_beyond = 0, beyond_bp = 0, beyond = NA_character_))
+            return(tibble(telomere        = FALSE,
+                          copies          = NA_real_,
+                          at_scaffold_end = NA,
+                          n_beyond        = 0,
+                          beyond_bp       = 0,
+                          beyond          = NA_character_))
         }
 
         # find the nearest array to the anchor
@@ -925,12 +930,12 @@ f_telomere_check <- function(fn_windows, fn_agp, fn_out, fn_ends_out, fn_exclude
         beyond  <- if (length(i_host)) df_c %>% filter(end < df_c$start[i_host[1]]) else df_c[0, ]
 
         # return a tibble with the results
-        tibble(telomere = TRUE,
-               copies = nearest$copies,
+        tibble(telomere        = TRUE,
+               copies          = nearest$copies,
                at_scaffold_end = nearest$start <= edge,
-               n_beyond = nrow(beyond),
-               beyond_bp = sum(beyond$length),
-               beyond = ifelse (nrow(beyond) > 0, paste(beyond$contig, collapse = ","), NA_character_))
+               n_beyond        = nrow(beyond),
+               beyond_bp       = sum(beyond$length),
+               beyond          = ifelse (nrow(beyond) > 0, paste(beyond$contig, collapse = ","), NA_character_))
     }
 
     # check every scaffold for telomere arrays at its ends
