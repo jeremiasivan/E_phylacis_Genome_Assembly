@@ -28,6 +28,7 @@ params:
   exe_meryl       : "meryl"
   exe_genomescope : "genomescope2"
   exe_gfatools    : "gfatools"
+  exe_hapmers     : "hapmers.sh"
   exe_hifiasm     : "hifiasm"
   exe_iqtree      : "iqtree2"
   exe_kmc         : "kmc"

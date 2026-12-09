@@ -1,4 +1,5 @@
 #!/usr/bin/env Rscript
+# source: https://github.com/tpoorten/dotPlotly (Tom Poorten)
 
 ## Make Dot Plot with Percent Divergence on color scale
 suppressPackageStartupMessages(library(optparse))
