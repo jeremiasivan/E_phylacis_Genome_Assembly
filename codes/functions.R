@@ -1153,3 +1153,13 @@ f_calculate_cf <- function(fn_all_trees, fn_sp_tree, dir_fasta, prefix, thread, 
     
     system(cmd_cf)
 }
+
+# function: run meryl-lookup
+f_extract_kmers_perwindow <- function(fn_db, fn_query, fn_bed, fn_output, exe_meryl, exe_bedtools) {
+    cmd_meryl <- paste(paste0(exe_meryl, "-lookup"),
+                       "-bed-runs",
+                       "-sequence", fn_query,
+                       "-mers", fn_db,
+                       "|", exe_bedtools, "intersect", "-a", fn_bed, "-b - -c >", fn_output)
+    system(cmd_meryl)
+}

@@ -4,13 +4,16 @@ title: "Scaffolding"
 
 ```{r, include=FALSE}
 # create output directories
-outdir_scaffolding               <- file.path(currentdir, "05_scaffolding")
-outdir_scaffolding_uniontoref    <- file.path(outdir_scaffolding, "01_union_to_ref")
-outdir_scaffolding_haptounion    <- file.path(outdir_scaffolding, "02_hap_to_union")
-outdir_haptounion_virlike        <- file.path(outdir_scaffolding_haptounion, "virlike")
-outdir_haptounion_declike        <- file.path(outdir_scaffolding_haptounion, "declike")
+outdir_scaffolding            <- file.path(currentdir, "05_scaffolding")
+outdir_scaffolding_uniontoref <- file.path(outdir_scaffolding, "01_union_to_ref")
+outdir_scaffolding_haptounion <- file.path(outdir_scaffolding, "02_hap_to_union")
+outdir_haptounion_virlike     <- file.path(outdir_scaffolding_haptounion, "virlike")
+outdir_haptounion_declike     <- file.path(outdir_scaffolding_haptounion, "declike")
+outdir_scaffold_assembly      <- file.path(outdir_scaffolding, "03_assembly_quality")
+outdir_assembly_compleasm     <- file.path(outdir_scaffold_assembly, "compleasm")
+outdir_assembly_meryl         <- file.path(outdir_scaffold_assembly, "meryl")
 
-sapply(c(outdir_scaffolding_uniontoref, outdir_haptounion_virlike, outdir_haptounion_declike), function(x) {
+sapply(c(outdir_scaffolding_uniontoref, outdir_haptounion_virlike, outdir_haptounion_declike, outdir_assembly_compleasm, outdir_assembly_meryl), function(x) {
   if (!dir.exists(x)) { dir.create(x, recursive=T) }})
 
 # check if scaffolding reference genome exists
@@ -214,4 +217,153 @@ for (parent in c("decipiens", "virginea")) {
              thread     = params$thread,
              exe_yak    = params$exe_yak)
 }
+```
+
+```{r asm-quality}
+# input files
+fn_declike_asm <- file.path(dir_parent, "E_phylacis_decipiens_like.scaffolds.fa")
+fn_virlike_asm <- file.path(dir_parent, "E_phylacis_virginea_like.scaffolds.fa")
+
+# run compleasm on each haplotype
+for (hap in c("declike", "virlike")) {
+    # check if compleasm run exists
+    fn_output <- file.path(outdir_assembly_compleasm, hap, "eudicotyledons_odb12", "full_table.tsv")
+    if (file.exists(fn_output) && !params$redo) {
+        next
+    }
+
+    # run compleasm
+    fn_asm <- ifelse(hap=="declike", fn_declike_asm, fn_virlike_asm)
+
+    f_compleasm(fn_fasta          = fn_asm,
+                dir_out           = file.path(outdir_assembly_compleasm, hap),
+                dir_busco_lineage = dir_busco_lineage,
+                thread            = params$thread,
+                exe_compleasm     = params$exe_compleasm)
+}
+
+# generate 100 kb-window and extract reference-specific k-mers
+for (hap in c("declike", "virlike")) {
+    # input and output files
+    fn_asm <- ifelse(hap=="declike", fn_declike_asm, fn_virlike_asm)
+    fn_bed <- file.path(outdir_assembly_meryl, paste0(hap, ".win.bed"))
+    fn_dec_tsv <- file.path(outdir_assembly_meryl, paste0(hap, ".dec.tsv"))
+    fn_vir_tsv <- file.path(outdir_assembly_meryl, paste0(hap, ".vir.tsv"))
+
+    # index the FASTA file
+    system(paste(params$exe_samtools, "faidx", fn_asm))
+
+    # generate windows
+    system(paste(params$exe_bedtools, "makewindows", "-g", fn_asm, "-w 100000 >", fn_bed))
+
+    # extract reference-specific k-mers
+    f_extract_kmers_perwindow(fn_db        = file.path(outdir_qc_merqury, "merqury_out", "E_decipiens.filtered.inherited.meryl"),
+                              fn_query     = fn_asm,
+                              fn_bed       = fn_bed,
+                              fn_output    = fn_dec_tsv,
+                              exe_meryl    = params$exe_meryl,
+                              exe_bedtools = params$exe_bedtools)
+    f_extract_kmers_perwindow(fn_db        = file.path(outdir_qc_merqury, "merqury_out", "E_virginea.filtered.inherited.meryl"),
+                              fn_query     = fn_asm,
+                              fn_bed       = fn_bed,
+                              fn_output    = fn_vir_tsv,
+                              exe_meryl    = params$exe_meryl,
+                              exe_bedtools = params$exe_bedtools)
+}
+
+# run trio mode on merqury
+setwd(outdir_assembly_meryl)
+f_merqury_trio(db_reads    = file.path(outdir_qc_merqury, "E_phylacis.filtered.meryl"),
+               db_ref1     = file.path(outdir_qc_merqury, "merqury_out", "E_decipiens.filtered.inherited.meryl"),
+               db_ref2     = file.path(outdir_qc_merqury, "merqury_out", "E_virginea.filtered.inherited.meryl"),
+               hap1        = fn_declike_asm,
+               hap2        = fn_virlike_asm,
+               prefix      = "E_phylacis_asm",
+               exe_merqury = params$exe_merqury)
+setwd(currentdir)
+
+# visualisation
+df_visualisation <- data.table::data.table(seq=character(), start=numeric(), end=numeric(), n=numeric(), asm=character(), hap=character())
+for (hap in c("declike", "virlike")) {
+    # input files
+    fn_dec_tsv <- file.path(outdir_assembly_meryl, paste0(hap, ".dec.tsv"))
+    fn_vir_tsv <- file.path(outdir_assembly_meryl, paste0(hap, ".vir.tsv"))
+
+    # open data.frame
+    df_dec     <- data.table::fread(fn_dec_tsv, col.names = c("seq", "start", "end", "n"))
+    df_dec$asm <- hap
+    df_dec$hap <- "dec"
+
+    df_vir     <- data.table::fread(fn_vir_tsv, col.names = c("seq", "start", "end", "n"))
+    df_vir$asm <- hap
+    df_vir$hap <- "vir"
+
+    # update the data.frame
+    df_visualisation <- rbind(df_visualisation, df_dec)
+    df_visualisation <- rbind(df_visualisation, df_vir)
+}
+
+# update chromosome names
+chr_levels       <- sprintf("Chr%02d", 1:11)
+df_visualisation <- df_visualisation %>%
+                        filter(grepl("^Chr[0-9]+", seq)) %>%
+                        mutate(chr = factor(sub("_RagTag$", "", seq), levels = chr_levels),
+                               mb  = (start + end) / 2 / 1000000)
+
+# extract the majority k-mer per window
+df_blocks <- data.table::data.table(seq=character(), start=numeric(), end=numeric(), hapmer=character(), asm=character())
+for (hap in c("declike", "virlike")) {
+    df_temp           <- data.table::fread(file.path(outdir_assembly_meryl, paste0("E_phylacis_asm.", hap, ".chromosomes.100_20000.phased_block.bed")),
+                                           select = 1:4, col.names = c("seq", "start", "end", "hapmer"))
+    df_temp$asm       <- hap
+
+    # update the data.frame
+    df_blocks <- rbind(df_blocks, df_temp)
+}
+
+# update chromosome names
+df_blocks <- df_blocks %>%
+                filter(grepl("^Chr[0-9]+", seq)) %>%
+                filter(end - start >= 20000) %>%
+                mutate(chr = factor(sub("_RagTag$", "", seq), levels = chr_levels),
+                       hap = if_else(grepl("decipiens", hapmer), "dec", "vir"))
+
+# create labels
+asm_labels  <- c(declike = "decipiens-like haplotype", virlike = "virginea-like haplotype")
+hap_labels  <- c(dec = "E. decipiens-specific", vir = "E. virginea-specific")
+
+df_visualisation <- df_visualisation %>%
+                        mutate(asm = asm_labels[asm], hap = hap_labels[hap])
+df_blocks <- df_blocks %>%
+                mutate(asm = asm_labels[asm], hap = hap_labels[hap])
+
+# set maximum y-axis value
+ymax <- quantile(df_visualisation$n, 0.995)
+
+# plot
+cols <- c("E. decipiens-specific" = "#5B2A86", "E. virginea-specific" = "#7FD13B")
+p    <- ggplot() +
+            geom_rect(data = df_blocks, aes(xmin = start / 1000000, xmax = end / 1000000, ymin = -0.10 * ymax, ymax = -0.03 * ymax, fill = hap),
+                    inherit.aes = FALSE) +
+            geom_line(data = df_visualisation, aes(x = mb, y = n, colour = hap, group = hap), linewidth = 0.5) +
+            facet_grid(chr ~ asm, scales = "free_x", space = "free_x", switch = "y") +
+            coord_cartesian(ylim = c(-0.10 * ymax, ymax)) +
+            scale_colour_manual(values = cols, name = NULL) +
+            scale_fill_manual(values = cols, guide = "none") +
+            scale_x_continuous(expand = expansion(mult = 0.01)) +
+            labs(x = "Position (Mbp)", y = "Count of parental-species-specific k-mer runs per 100 kbp") +
+            theme_bw(base_size = 9) +
+            theme(legend.position   = "bottom",
+                  strip.text.y.left = element_text(angle = 0),
+                  panel.spacing     = unit(2, "pt"), panel.grid.minor = element_blank(), 
+                  axis.title.x      = element_text(size=15, margin=margin(t=5), face="bold"),
+                  axis.title.y      = element_text(size=15, margin=margin(r=5), face="bold"),
+                  axis.text         = element_text(size=12),
+                  strip.text.x      = element_text(size=12, face="bold.italic"),
+                  strip.text.y      = element_text(size=12, face="bold"),
+                  legend.text       = element_text(size=12, face="italic"))
+
+png(filename = file.path(outdir_assembly_meryl, "E_phylacis_asm.kmerruns.png"), width = 12, height = 9, units = "in", res = 300)
+print(p)
+dev.off()
 ```
