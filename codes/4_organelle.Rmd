@@ -249,6 +249,40 @@ if (!file.exists(params$fn_ptDNA_validation)) {
         
         # update log file
         log4r::info(fn_logger, "Finished!")
+
+        # gene tree inference
+        if (!is.null(params$fn_ptDNA_genes) & file.exists(params$fn_ptDNA_genes)) {
+            outdir_validation_genetree   <- file.path(outdir_organelle_validation, "04_genetree")
+            outdir_genetree_alignment    <- file.path(outdir_validation_genetree, "alignment")
+            outdir_genetree_tree         <- file.path(outdir_validation_genetree, "tree")
+
+            sapply(c(outdir_genetree_alignment, outdir_genetree_tree), function(x) {
+                if (!dir.exists(x)) { dir.create(x, recursive=T) }})
+            
+            # extract individual gene alignments
+            setwd(outdir_genetree_alignment)
+            system(paste(exe_amas, "split",
+                         "-f fasta -d dna",
+                         "-i", fn_all_ptDNA,
+                         "-l", params$fn_ptDNA_genes,
+                         "-u fasta"))
+            setwd(currentdir)
+
+            # concatenate gene alignments
+            f_amas_dna(input_regex    = file.path(outdir_genetree_alignment, "*.fas"),
+                       fn_output_aln  = file.path(outdir_genetree_tree, "concat.out"),
+                       fn_output_part = file.path(outdir_genetree_tree, "partitions.nex"),
+                       exe_amas       = params$exe_amas)
+                    
+            # infer a concatenated tree
+            f_iqtree_fixtop(fn_input     = file.path(outdir_genetree_tree, "concat.out"),
+                            fn_tree      = NULL,
+                            fn_partition = file.path(outdir_genetree_tree, "partitions.nex"),
+                            prefix       = paste0(outdir_genetree_tree, "/iqtree"),
+                            thread       = params$thread,
+                            is_redo      = params$redo,
+                            exe_iqtree   = params$exe_iqtree)
+        }
     }
 }
 ```

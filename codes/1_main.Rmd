@@ -78,7 +78,8 @@ params:
 
   # map short reads to inferred ptDNA and infer a tree
   run_ptDNA_validation : TRUE
-  fn_ptDNA_validation  : ""
+  fn_ptDNA_validation  : "/home/user/E_phylacis_Genome_Assembly/files/ptDNA/ptDNA_validation_metadata.tsv"
+  fn_ptDNA_genes       : "/home/user/E_phylacis_Genome_Assembly/files/ptDNA/ptDNA_78genes.txt"
   exe_bedtools         : "bedtools"
   exe_bcftools         : "bcftools"
   exe_iqtree           : "iqtree2"
