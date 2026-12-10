@@ -243,9 +243,10 @@ if (!file.exists(params$fn_ptDNA_validation)) {
         }
 
         # run IQ-TREE2
-        f_iqtree2(fn_fasta    = fn_all_ptDNA,
-                  thread      = params$thread,
-                  exe_iqtree2 = params$exe_iqtree)
+        f_iqtree2(fn_fasta     = fn_all_ptDNA,
+                  fn_partition = NULL,
+                  thread       = params$thread,
+                  exe_iqtree2  = params$exe_iqtree)
         
         # update log file
         log4r::info(fn_logger, "Finished!")
@@ -261,7 +262,7 @@ if (!file.exists(params$fn_ptDNA_validation)) {
             
             # extract individual gene alignments
             setwd(outdir_genetree_alignment)
-            system(paste(exe_amas, "split",
+            system(paste(params$exe_amas, "split",
                          "-f fasta -d dna",
                          "-i", fn_all_ptDNA,
                          "-l", params$fn_ptDNA_genes,
@@ -275,13 +276,10 @@ if (!file.exists(params$fn_ptDNA_validation)) {
                        exe_amas       = params$exe_amas)
                     
             # infer a concatenated tree
-            f_iqtree_fixtop(fn_input     = file.path(outdir_genetree_tree, "concat.out"),
-                            fn_tree      = NULL,
-                            fn_partition = file.path(outdir_genetree_tree, "partitions.nex"),
-                            prefix       = paste0(outdir_genetree_tree, "/iqtree"),
-                            thread       = params$thread,
-                            is_redo      = params$redo,
-                            exe_iqtree   = params$exe_iqtree)
+            f_iqtree2(fn_fasta     = file.path(outdir_genetree_tree, "concat.out"),
+                      fn_partition = file.path(outdir_genetree_tree, "partitions.nex"),
+                      thread       = params$thread,
+                      exe_iqtree2  = params$exe_iqtree)
         }
     }
 }

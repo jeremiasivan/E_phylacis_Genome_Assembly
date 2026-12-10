@@ -347,11 +347,16 @@ f_call_consensus <- function(fn_ref, fn_bed, fn_vcf, fn_consensus, exe_bcftools)
 }
 
 # function: run IQ-TREE2
-f_iqtree2 <- function(fn_fasta, thread, exe_iqtree2) {
+f_iqtree2 <- function(fn_fasta, fn_partition, thread, exe_iqtree2) {
     cmd_iqtree2 <- paste(exe_iqtree2,
                          "-s", fn_fasta,
                          "-T", thread,
                          "-B 1000")
+
+    if (!is.null(fn_partition) && fn_partition != "") {
+        cmd_iqtree <- paste(cmd_iqtree, "-p", fn_partition)
+    }
+
     system(cmd_iqtree2)
 }
 

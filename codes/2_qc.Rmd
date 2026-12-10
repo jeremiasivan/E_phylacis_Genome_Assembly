@@ -237,7 +237,7 @@ if (!dir.exists("E_phylacis.filtered.meryl")) {
 dir.create(file.path(outdir_qc_merqury, "merqury_out"), recursive=T)
 setwd(file.path(outdir_qc_merqury, "merqury_out"))
 
-system(paste(exe_hapmers,
+system(paste(params$exe_hapmers,
              file.path(outdir_qc_merqury, fn_dec_filtered),
              file.path(outdir_qc_merqury, fn_vir_filtered),
              file.path(outdir_qc_merqury, "E_phylacis.filtered.meryl")))
